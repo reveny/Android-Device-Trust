@@ -4,7 +4,8 @@ plugins {
 
 android {
     namespace 'com.reveny.devicecheck'
-    compileSdk 36
+    compileSdk 37
+    enableKotlin false
 
     defaultConfig {
         minSdk 24

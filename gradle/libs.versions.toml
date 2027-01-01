@@ -1,6 +1,6 @@
 [versions]
-agp = "8.12.3"
-kotlin = "2.3.21"
+agp = "9.4.0"
+kotlin = "2.5.0"
 composeBom = "2026.06.01"
 junit = "4.13.2"
 junitVersion = "1.3.0"
@@ -27,5 +27,4 @@ activity-compose = { group = "androidx.activity", name = "activity-compose", ver
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
