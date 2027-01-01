@@ -8,5 +8,5 @@
 
 namespace FrameworkSignals
 {
-    void AddFrameworkSignals(JNIEnv* env, jobject context, Protocol::Builder& protocol);
+    uint64_t AddFrameworkSignals(JNIEnv* env, jobject context, Protocol::Builder& protocol);
 }

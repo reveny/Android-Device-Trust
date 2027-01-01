@@ -186,6 +186,24 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             on check_events using gin (emulator_reason_codes);
         """,
     ),
+    (
+        5,
+        """
+        create table if not exists check_assessments (
+            request_id text not null references check_events(request_id) on delete cascade,
+            policy_version integer not null,
+            assessed_at timestamptz not null default now(),
+            risk jsonb not null,
+            emulator jsonb not null,
+            environment jsonb not null,
+            coverage jsonb not null,
+            primary key (request_id, policy_version)
+        );
+        create or replace view latest_check_assessments as
+            select distinct on (request_id) * from check_assessments
+            order by request_id, policy_version desc;
+        """,
+    ),
 )
 
 async def run_migrations(pool: asyncpg.Pool) -> None:

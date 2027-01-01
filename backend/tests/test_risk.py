@@ -97,7 +97,7 @@ def test_media_and_attestation_signals_are_modified_not_emulator() -> None:
     assert "widevine_not_l1" in risk.reason_codes
     assert "widevine_not_l1" not in environment.reason_codes
     assert "native_attestation_failed" in risk.reason_codes
-    assert "native_attestation_failed" not in environment.reason_codes
+    assert "native_attestation_failed" in environment.reason_codes
 
 def test_attestation_app_identity_mismatch_is_modified_not_emulator() -> None:
     records = _records(
@@ -107,6 +107,7 @@ def test_attestation_app_identity_mismatch_is_modified_not_emulator() -> None:
     )
     attestation = AttestationDetails(
         status="ok",
+        challenge_matches=True,
         attestation_security_level="TrustedEnvironment",
         keymaster_security_level="TrustedEnvironment",
         root_of_trust_present=True,
@@ -128,7 +129,7 @@ def test_attestation_app_identity_mismatch_is_modified_not_emulator() -> None:
     assert environment.status == "modified_environment"
     assert "attestation_app_signature_mismatch" in environment.reason_codes
 
-def test_key_attestation_failure_is_risk_context_only() -> None:
+def test_key_attestation_failure_is_unverified_not_emulator() -> None:
     records = _records(
         BUILD_FINGERPRINT="Google/pixel/pixel:15/AP1A/123:user/release-keys",
         BUILD_BRAND="Google",
@@ -157,8 +158,8 @@ def test_key_attestation_failure_is_risk_context_only() -> None:
     assert "software_key_attestation" in risk.reason_codes
     assert "verified_boot_unlocked" in risk.reason_codes
     assert "verified_boot_not_verified" in risk.reason_codes
-    assert environment.status == "normal"
-    assert environment.reason_codes == []
+    assert environment.status == "unverified"
+    assert "native_attestation_failed" in environment.reason_codes
 
 def test_user_agent_velocity_is_not_a_risk_finding() -> None:
     records = _records(KEY_ATTESTATION_STATUS=0)
@@ -268,6 +269,7 @@ def _missing_identity() -> DeviceIdentity:
 def _hardware_attestation() -> AttestationDetails:
     return AttestationDetails(
         status="ok",
+        challenge_matches=True,
         attestation_security_level="TrustedEnvironment",
         keymaster_security_level="TrustedEnvironment",
         root_of_trust_present=True,

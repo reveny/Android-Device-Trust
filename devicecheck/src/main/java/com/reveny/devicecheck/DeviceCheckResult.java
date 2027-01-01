@@ -18,9 +18,15 @@ public final class DeviceCheckResult {
         displayClusterId = value(displayIdentity, "cluster_id");
 
         JSONObject environment = json.optJSONObject("environment");
-        environmentStatus = value(environment, "status", "normal");
-        environmentTitle = value(environment, "title", "Device verified");
-        environmentMessage = value(environment, "message", "No emulator or modification signal was reported.");
+        String status = value(environment, "status");
+        boolean recognized = status.equals("normal") || status.equals("emulator") || status.equals("modified_environment")
+                || status.equals("abnormal") || status.equals("unverified") || status.equals("unknown");
+        String title = value(environment, "title");
+        String message = value(environment, "message");
+        boolean complete = recognized && !title.isEmpty() && !message.isEmpty();
+        environmentStatus = complete ? status : "unknown";
+        environmentTitle = complete ? title : "Device check incomplete";
+        environmentMessage = complete ? message : "The server did not return a complete verification result.";
 
         JSONObject recognition = json.optJSONObject("recognition");
         knownDevice = recognition != null && recognition.optBoolean("known_device", false);
@@ -59,8 +65,4 @@ public final class DeviceCheckResult {
         return json.optString(name, "");
     }
 
-    private static String value(JSONObject json, String name, String fallback) {
-        String result = value(json, name);
-        return result.isEmpty() ? fallback : result;
-    }
 }

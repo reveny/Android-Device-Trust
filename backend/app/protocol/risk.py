@@ -6,6 +6,7 @@ from app.protocol.attestation import AttestationDetails
 from app.protocol.codec import Record, flatten
 from app.protocol.device_identity import DeviceIdentity
 from app.protocol.features import FeatureSnapshot
+from app.protocol.hardware import hardware_observations
 
 FAMILY_CAPS = {
     "attestation": 5.0,
@@ -25,9 +26,22 @@ EMULATOR_CODES = {
     "vulkan_cpu_only",
     "low_sensor_count",
     "feature_sensor_desync",
+    "cpu_model_contradiction", "cpu_topology_contradiction",
+    "timer_profile_mismatch", "cpu_capabilities_inconsistent",
+    "sensor_uniform_noise", "sensor_default_environment", "attestation_test_root",
+}
+
+UNVERIFIED_CODES = {
+    "attestation_chain_untrusted", "attestation_chain_invalid",
+    "software_key_attestation", "verified_boot_unlocked", "verified_boot_not_verified",
+    "attestation_app_id_missing", "native_attestation_failed",
+    "missing_cert_chain", "missing_signature", "signature_invalid", "invalid_leaf_certificate",
+    "unsupported_public_key_type", "signature_verification_failed", "not_recorded",
 }
 
 MODIFIED_CODES = {
+    "cpu_model_contradiction", "cpu_topology_contradiction",
+    "timer_profile_mismatch", "cpu_capabilities_inconsistent",
     "attestation_app_package_mismatch",
     "attestation_app_signature_mismatch",
     "attestation_challenge_mismatch",
@@ -186,6 +200,10 @@ def evaluate_risk(
     _abi_findings(findings, flat, features)
     _gpu_findings(findings, flat)
     _sensor_findings(findings, flat)
+    for code, weight, message, evidence in hardware_observations(
+        features.detection_evidence, features.build_model, features.build_device
+    ):
+        findings.append(RiskFinding("hardware_coherence", code, weight, message, evidence))
     _media_findings(findings, flat)
     _integrity_findings(findings, flat)
     _coherence_findings(findings, flat, features)
@@ -246,6 +264,12 @@ def classify_emulator(risk: RiskResult) -> EmulatorResult:
     return EmulatorResult(score, classification, is_emulator, confidence, factors, protective, _reason_codes(factors))
 
 def _emulator_group(code: str) -> str:
+    if code in {"cpu_model_contradiction", "cpu_topology_contradiction", "timer_profile_mismatch", "cpu_capabilities_inconsistent"}:
+        return "hardware_profile"
+    if code in {"sensor_uniform_noise", "sensor_default_environment"}:
+        return "sensor_behavior"
+    if code == "attestation_test_root":
+        return "test_provisioning"
     if code in {"mixed_arm_x86_abis", "native_bridge_properties_present"}:
         return "abi_translation"
     if code in {"vulkan_cpu_only"}:
@@ -258,6 +282,7 @@ def classify_environment(risk: RiskResult, emulator: EmulatorResult) -> Environm
     positive_codes = {finding.code for finding in risk.findings if finding.weight > 0}
     abnormal_codes = sorted(positive_codes & ABNORMAL_CODES)
     modified_codes = sorted(positive_codes & MODIFIED_CODES)
+    unverified_codes = sorted(code for code in positive_codes if code in UNVERIFIED_CODES or (code.startswith("attestation_") and code not in {"attestation_test_root", "attestation_challenge_mismatch", "attestation_app_package_mismatch", "attestation_app_signature_mismatch"}))
 
     if abnormal_codes:
         return EnvironmentResult(
@@ -267,7 +292,7 @@ def classify_environment(risk: RiskResult, emulator: EmulatorResult) -> Environm
             False,
             bool(modified_codes),
             True,
-            abnormal_codes + modified_codes,
+            sorted(set(abnormal_codes + modified_codes + unverified_codes)),
         )
 
     if emulator.is_emulator:
@@ -278,7 +303,7 @@ def classify_environment(risk: RiskResult, emulator: EmulatorResult) -> Environm
             True,
             bool(modified_codes),
             False,
-            emulator.reason_codes + modified_codes,
+            sorted(set(emulator.reason_codes + modified_codes + unverified_codes)),
         )
 
     if modified_codes:
@@ -292,8 +317,11 @@ def classify_environment(risk: RiskResult, emulator: EmulatorResult) -> Environm
             False,
             True,
             False,
-            modified_codes + emulator.reason_codes,
+            sorted(set(modified_codes + emulator.reason_codes + unverified_codes)),
         )
+
+    if unverified_codes:
+        return EnvironmentResult("unverified", "Device not verified", "Device verification evidence is unavailable or did not validate.", False, False, False, unverified_codes + emulator.reason_codes)
 
     if emulator.classification in {"weak_emulator_signal", "possible_emulator"}:
         return EnvironmentResult(
@@ -344,17 +372,15 @@ def _attestation_findings(findings: list[RiskFinding], identity: DeviceIdentity,
         )
 
     if attestation.status != "ok":
-        if identity.signature_verified:
-            findings.append(
-                RiskFinding(
-                    "attestation",
-                    f"attestation_{attestation.status}",
-                    1.0,
-                    "Key attestation extension was not available or could not be parsed.",
-                    attestation.as_dict(),
-                )
-            )
+        findings.append(RiskFinding(
+            "attestation", f"attestation_{attestation.status}", 1.0,
+            "Key attestation extension was not available or could not be parsed.",
+            attestation.as_dict(),
+        ))
         return
+
+    if attestation.challenge_matches is None:
+        findings.append(RiskFinding("attestation", "attestation_challenge_unavailable", 1.0, "Fresh attestation challenge validation was not recorded.", {}))
 
     if attestation.challenge_matches is False:
         findings.append(
@@ -366,6 +392,9 @@ def _attestation_findings(findings: list[RiskFinding], identity: DeviceIdentity,
                 attestation.as_dict(),
             )
         )
+
+    if attestation.root_sha256 in {"51d496ad4664190fbdaf1ad987278efa35d6fbf52e50a9c34ded8395477ede5c", "4e42730efd521b21d77b109b7532a0b664ddfefc73e129111936200c5e58cce0"}:
+        findings.append(RiskFinding("attestation", "attestation_test_root", 2.0, "Attestation uses a known public AOSP test root; provisioning evidence, not standalone virtualization proof.", {"root_sha256": attestation.root_sha256}))
 
     if not attestation.root_trusted:
         findings.append(
@@ -418,6 +447,9 @@ def _attestation_findings(findings: list[RiskFinding], identity: DeviceIdentity,
                     attestation.as_dict(),
                 )
             )
+
+    if attestation.app_id_present and (attestation.app_id_package_match is None or attestation.app_id_signature_match is None):
+        findings.append(RiskFinding("attestation", "attestation_app_identity_unavailable", 1.0, "Attestation application identity validation is incomplete.", {}))
 
     if attestation.attestation_security_level == "Software" or attestation.keymaster_security_level == "Software":
         findings.append(
@@ -624,7 +656,16 @@ def _sensor_findings(findings: list[RiskFinding], flat: dict[str, Any]) -> None:
             )
         )
     pairs = _str(flat.get("SENSORS_FEATURE_PAIRS")) or ""
-    if "desync=1" in pairs or "mismatch=1" in pairs:
+    mismatched = []
+    for line in pairs.splitlines():
+        try:
+            feature, sensor = line.split(",")
+            feature_value, sensor_value = feature.rsplit("=", 1)[1], sensor.rsplit("=", 1)[1]
+            if feature_value in {"0", "1"} and sensor_value in {"0", "1"} and feature_value != sensor_value:
+                mismatched.append(line)
+        except (ValueError, IndexError):
+            continue
+    if mismatched or "desync=1" in pairs or "mismatch=1" in pairs:
         findings.append(
             RiskFinding(
                 "hardware_coherence",
@@ -698,7 +739,9 @@ def _coherence_findings(findings: list[RiskFinding], flat: dict[str, Any], featu
             )
         )
 
-    elapsed_ns = _int_from_any(flat.get("TIME_ELAPSED_MONO_NS"))
+    elapsed_ns = _int_from_any(flat.get("TIME_PROCESSING_MONO_NS"))
+    if elapsed_ns is None:
+        elapsed_ns = _int_from_any(flat.get("TIME_ELAPSED_MONO_NS"))
     if elapsed_ns is not None and elapsed_ns > 8_000_000_000:
         findings.append(
             RiskFinding(
@@ -808,7 +851,7 @@ def _negative_findings(
     history: HistoryContext,
     attestation: AttestationDetails,
 ) -> None:
-    if identity.status == "ok" and identity.signature_verified:
+    if _trusted_attestation(attestation) and identity.status == "ok" and identity.signature_verified:
         findings.append(
             RiskFinding(
                 "attestation",
@@ -828,7 +871,7 @@ def _negative_findings(
                 {},
             )
         )
-    if attestation.attestation_security_level in {"TrustedEnvironment", "StrongBox"}:
+    if _trusted_attestation(attestation) and attestation.attestation_security_level in {"TrustedEnvironment", "StrongBox"}:
         findings.append(
             RiskFinding(
                 "attestation",
@@ -858,6 +901,11 @@ def _negative_findings(
                 history.as_dict(),
             )
         )
+
+def _trusted_attestation(attestation: AttestationDetails) -> bool:
+    return (attestation.status == "ok" and attestation.root_trusted and attestation.chain_verified
+            and attestation.challenge_matches is True and attestation.app_id_present
+            and attestation.app_id_package_match is True and attestation.app_id_signature_match is True)
 
 def _family_scores(findings: list[RiskFinding]) -> dict[str, float]:
     raw: dict[str, float] = {}

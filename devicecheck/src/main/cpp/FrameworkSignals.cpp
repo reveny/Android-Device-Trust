@@ -5,6 +5,8 @@
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
 #include <android/sensor.h>
+#include <array>
+#include <chrono>
 
 #include <cstdio>
 #include <string>
@@ -83,29 +85,32 @@ static jclass FindClass(JNIEnv* env, const char* name)
     return clazz;
 }
 
-static std::vector<uint8_t> CallStaticByteArray(JNIEnv* env, const char* className, const char* methodName, jobject context)
+static std::array<std::vector<uint8_t>, 2> CollectSensorReports(JNIEnv* env, jobject context)
 {
-    jclass clazz = FindClass(env, className);
+    jclass clazz = FindClass(env, "com/reveny/devicecheck/SensorBridge");
     if (clazz == nullptr) return {};
 
-    jmethodID method = env->GetStaticMethodID(clazz, methodName, "(Landroid/content/Context;)[B");
+    jmethodID method = env->GetStaticMethodID(clazz, "collect", "(Landroid/content/Context;)[[B");
     if (ClearException(env) || method == nullptr)
     {
         env->DeleteLocalRef(clazz);
         return {};
     }
 
-    auto array = static_cast<jbyteArray>(env->CallStaticObjectMethod(clazz, method, context));
-    if (ClearException(env))
-    {
-        env->DeleteLocalRef(clazz);
-        return {};
-    }
-
-    std::vector<uint8_t> bytes = FromByteArray(env, array);
-    if (array != nullptr) env->DeleteLocalRef(array);
+    auto array = static_cast<jobjectArray>(env->CallStaticObjectMethod(clazz, method, context));
     env->DeleteLocalRef(clazz);
-    return bytes;
+    if (ClearException(env) || array == nullptr) return {};
+
+    std::array<std::vector<uint8_t>, 2> reports;
+    for (jsize index = 0; index < static_cast<jsize>(reports.size()); ++index)
+    {
+        auto report = static_cast<jbyteArray>(env->GetObjectArrayElement(array, index));
+        if (ClearException(env) || report == nullptr) break;
+        reports[index] = FromByteArray(env, report);
+        env->DeleteLocalRef(report);
+    }
+    env->DeleteLocalRef(array);
+    return reports;
 }
 
 static std::string GetStaticStringField(JNIEnv* env, const char* className, const char* fieldName)
@@ -778,7 +783,7 @@ static void AddStringArray(Protocol::Builder& protocol, uint64_t fieldId, const 
     protocol.AddNested(fieldId, nested);
 }
 
-void FrameworkSignals::AddFrameworkSignals(JNIEnv* env, jobject context, Protocol::Builder& protocol)
+uint64_t FrameworkSignals::AddFrameworkSignals(JNIEnv* env, jobject context, Protocol::Builder& protocol)
 {
     protocol.AddString(SignalIds::BUILD_FINGERPRINT, GetStaticStringField(env, "android/os/Build", "FINGERPRINT"));
     protocol.AddString(SignalIds::BUILD_BRAND, GetStaticStringField(env, "android/os/Build", "BRAND"));
@@ -819,7 +824,10 @@ void FrameworkSignals::AddFrameworkSignals(JNIEnv* env, jobject context, Protoco
     jobject sensorManager = GetSensorManager(env, context);
     std::string sensorInventory = GetNativeSensorInventory(nativeSensorManager);
     std::vector<uint8_t> sensorBytes(sensorInventory.begin(), sensorInventory.end());
-    std::vector<uint8_t> activeSensorBytes = CallStaticByteArray(env, "com/reveny/devicecheck/SensorBridge", "collect", context);
+    auto captureStart = std::chrono::steady_clock::now();
+    auto [activeSensorBytes, behaviorBytes] = CollectSensorReports(env, context);
+    uint64_t captureNs = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - captureStart).count();
+    protocol.AddUInt64(SignalIds::SENSOR_CAPTURE_ELAPSED_NS, captureNs);
     std::vector<uint8_t> fullSensorReport = sensorBytes;
     if (!activeSensorBytes.empty())
     {
@@ -832,6 +840,10 @@ void FrameworkSignals::AddFrameworkSignals(JNIEnv* env, jobject context, Protoco
     protocol.AddBytes(SignalIds::SENSORS_FULL_REPORT, fullSensorReport);
     protocol.AddUInt64(SignalIds::SENSORS_FULL_REPORT_HASH64, AttestationKeys::Hash64(fullSensorReport));
     protocol.AddUInt64(SignalIds::SENSORS_FULL_REPORT_SIZE, static_cast<uint64_t>(fullSensorReport.size()));
+    if (!behaviorBytes.empty())
+    {
+        protocol.AddBytes(SignalIds::SENSOR_BEHAVIOR_REPORT, behaviorBytes);
+    }
     if (sensorManager != nullptr) env->DeleteLocalRef(sensorManager);
 
     protocol.AddString(SignalIds::ID_ANDROID_ID_HASH64, GetAndroidIdHash(env, context));
@@ -841,4 +853,5 @@ void FrameworkSignals::AddFrameworkSignals(JNIEnv* env, jobject context, Protoco
     std::vector<uint8_t> javaBytes(javaProperties.begin(), javaProperties.end());
     protocol.AddUInt64(SignalIds::JAVA_PROPERTIES_HASH64, AttestationKeys::Hash64(javaBytes));
     protocol.AddUInt64(SignalIds::JAVA_PROPERTIES_SIZE, static_cast<uint64_t>(javaBytes.size()));
+    return captureNs;
 }

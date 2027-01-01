@@ -6,7 +6,9 @@ from typing import Any
 from app.protocol.attestation import AttestationDetails
 from app.protocol.device_identity import DeviceIdentity
 from app.protocol.features import FeatureSnapshot, hash_network_value, ip_prefix, json_dumps
-from app.protocol.risk import EmulatorResult, HistoryContext, RiskResult
+from app.protocol.hardware import POLICY_VERSION, sensor_behavior_samples
+from app.protocol.risk import EmulatorResult, HistoryContext, RiskResult, classify_environment
+from app.services.reassessment import LIVE_COLLECTION, store_assessment
 from app.services.retention import cleanup_expired_records
 from app.services.runtime import runtime
 
@@ -323,6 +325,23 @@ class Persistence:
                     json_dumps(summary),
                 )
 
+                await store_assessment(
+                    connection,
+                    request_id,
+                    {
+                        "policy_version": POLICY_VERSION,
+                        "risk": risk.as_dict(),
+                        "emulator": emulator.as_dict(),
+                        "environment": classify_environment(risk, emulator).as_dict(),
+                        "coverage": {
+                            "source": LIVE_COLLECTION,
+                            "evidence": features.detection_evidence,
+                            "sensor_behavior_eligible_families": len(
+                                sensor_behavior_samples(features.detection_evidence)
+                            ),
+                        },
+                    },
+                )
                 await cleanup_expired_records(connection)
                 return StoredCheck(
                     cluster_id,

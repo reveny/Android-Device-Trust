@@ -1,0 +1,269 @@
+{
+  "scope": "Actual new SDK payload collected locally. The test process explicitly accepts this debug APK signer/CRC. No remote API call or production config changes.",
+  "evidence": {
+    "version": 1,
+    "cntfrq_hz": 24000000,
+    "hwcap": 4021551103,
+    "hwcap2": 3306371,
+    "native_cpus": [
+      {
+        "cpu": 0,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 1,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 2,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 3,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 4,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 5,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 6,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 7,
+        "implementer": 97,
+        "part": 0
+      }
+    ],
+    "affinity_restored": true,
+    "cpuinfo_cpus": [
+      {
+        "cpu": 0,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 1,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 2,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 3,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 4,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 5,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 6,
+        "implementer": 97,
+        "part": 0
+      },
+      {
+        "cpu": 7,
+        "implementer": 97,
+        "part": 0
+      }
+    ],
+    "sensor_capture_elapsed_ns": 20049297260,
+    "sensor_statistics": [
+      {
+        "type": 6,
+        "count": 1024,
+        "mean": [
+          1013.25018
+        ],
+        "variance": [
+          3.30007897e-05
+        ],
+        "min": [
+          1013.24005
+        ],
+        "max": [
+          1013.26001
+        ],
+        "kurtosis": [
+          1.80123997
+        ],
+        "normalized_variance": [
+          0.0828454569
+        ]
+      },
+      {
+        "type": 1,
+        "count": 1024,
+        "mean": [
+          0.000223579482,
+          9.76977348,
+          0.809925258
+        ],
+        "variance": [
+          0.000134148126,
+          0.000131481269,
+          0.000126900224
+        ],
+        "min": [
+          -0.0200514253,
+          9.75008011,
+          0.790086031
+        ],
+        "max": [
+          0.0200514253,
+          9.78988361,
+          0.829889596
+        ],
+        "kurtosis": [
+          1.7962538,
+          1.80931878,
+          1.87665808
+        ],
+        "normalized_variance": [
+          0.0834130794,
+          0.0829891413,
+          0.0800974071
+        ]
+      },
+      {
+        "type": 4,
+        "count": 1024,
+        "mean": [
+          1.20797977e-05,
+          1.83433967e-05,
+          -4.62313301e-06
+        ],
+        "variance": [
+          3.17217001e-07,
+          3.30508954e-07,
+          3.36426581e-07
+        ],
+        "min": [
+          -0.00106898753,
+          -0.00106898753,
+          -0.00106898753
+        ],
+        "max": [
+          0.00106898753,
+          0.00106898753,
+          0.000916274963
+        ],
+        "kurtosis": [
+          1.82543337,
+          1.76353323,
+          1.81859529
+        ],
+        "normalized_variance": [
+          0.0693986714,
+          0.0723066032,
+          0.0853600055
+        ]
+      },
+      {
+        "type": 2,
+        "count": 1024,
+        "mean": [
+          21.9921951,
+          -5.00473022,
+          -40.0025215
+        ],
+        "variance": [
+          0.0131911272,
+          0.0138916196,
+          0.0134936003
+        ],
+        "min": [
+          21.8062515,
+          -5.19375038,
+          -40.2000008
+        ],
+        "max": [
+          22.2000008,
+          -4.80000019,
+          -39.8062515
+        ],
+        "kurtosis": [
+          1.84796977,
+          1.73913276,
+          1.84505808
+        ],
+        "normalized_variance": [
+          0.0850829333,
+          0.0896006823,
+          0.0870338902
+        ]
+      }
+    ]
+  },
+  "emulator": {
+    "classification": "likely_emulator",
+    "is_emulator": true,
+    "confidence": "high",
+    "reason_codes": [
+      "attestation_test_root",
+      "cpu_capabilities_inconsistent",
+      "cpu_model_contradiction",
+      "cpu_topology_contradiction",
+      "sensor_default_environment",
+      "sensor_uniform_noise",
+      "timer_profile_mismatch"
+    ]
+  },
+  "environment": {
+    "status": "emulator",
+    "title": "Emulator detected",
+    "message": "Virtual device signals were reported.",
+    "is_emulator": true,
+    "is_modified": true,
+    "is_abnormal": false,
+    "reason_codes": [
+      "attestation_chain_untrusted",
+      "attestation_test_root",
+      "cpu_capabilities_inconsistent",
+      "cpu_model_contradiction",
+      "cpu_topology_contradiction",
+      "sensor_default_environment",
+      "sensor_uniform_noise",
+      "timer_profile_mismatch"
+    ]
+  },
+  "risk_codes": [
+    "attestation_chain_untrusted",
+    "attestation_test_root",
+    "cpu_capabilities_inconsistent",
+    "cpu_model_contradiction",
+    "cpu_topology_contradiction",
+    "sensor_default_environment",
+    "sensor_uniform_noise",
+    "timer_profile_mismatch",
+    "widevine_not_l1"
+  ],
+  "debug_certificate_match": true,
+  "challenge_matches": true,
+  "attestation_root_trusted": false,
+  "collected_text_crc32": "959ff31b",
+  "crc_tool_matches_collected_arm64_value": true
+}

@@ -14,6 +14,7 @@ TYPE_DOUBLE = 5
 TYPE_NESTED = 6
 TYPE_HASHED_BYTES = 7
 FLAG_ZLIB = 1
+MAX_RECORD_DATA_BYTES = 512 * 1024
 
 FIELD_NAMES_BY_KEY = {derive_field_key(value): name for name, value in SIGNAL_IDS.items()}
 
@@ -94,6 +95,21 @@ def decode_value(record_type: int, payload: bytes) -> Any:
         }
     return payload
 
+def record_bytes(record: Record) -> bytes | None:
+    value = record.value
+    if not isinstance(value, bytes) or len(value) > MAX_RECORD_DATA_BYTES:
+        return None
+    if not record.flags & FLAG_ZLIB:
+        return value
+    try:
+        decoder = zlib.decompressobj()
+        data = decoder.decompress(value, MAX_RECORD_DATA_BYTES + 1)
+    except zlib.error:
+        return None
+    if len(data) > MAX_RECORD_DATA_BYTES or not decoder.eof or decoder.unused_data:
+        return None
+    return data
+
 def flatten(records: list[Record]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for record in records:
@@ -102,10 +118,11 @@ def flatten(records: list[Record]) -> dict[str, Any]:
         elif isinstance(record.value, bytes):
             value = {"bytes": len(record.value)}
             if record.flags & FLAG_ZLIB:
-                try:
-                    value["zlib_bytes"] = len(zlib.decompress(record.value))
-                except zlib.error:
+                data = record_bytes(record)
+                if data is None:
                     value["zlib_error"] = True
+                else:
+                    value["zlib_bytes"] = len(data)
             out[record.name] = value
         else:
             out[record.name] = record.value

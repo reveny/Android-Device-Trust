@@ -2,11 +2,12 @@ import hashlib
 import hmac
 import ipaddress
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.config import settings
 from app.protocol.codec import Record, flatten
+from app.protocol.hardware import extract_detection_evidence, record_text
 
 @dataclass(frozen=True)
 class FeatureSnapshot:
@@ -42,10 +43,12 @@ class FeatureSnapshot:
     stable_features: dict[str, Any]
     profile_features: dict[str, Any]
     volatile_features: dict[str, Any]
+    detection_evidence: dict[str, Any] = field(default_factory=dict)
 
 def extract_feature_snapshot(records: list[Record]) -> FeatureSnapshot:
     flat = flatten(records)
     text = _text_values(records)
+    detection_evidence = extract_detection_evidence(records)
 
     stable_features = _drop_none(
         {
@@ -86,6 +89,7 @@ def extract_feature_snapshot(records: list[Record]) -> FeatureSnapshot:
 
     profile_features = _drop_none(
         {
+            "detection_evidence": detection_evidence,
             "app_package": flat.get("APP_PACKAGE"),
             "app_version_native": flat.get("APP_VERSION"),
             "app_signers_digest64": flat.get("APP_SIGNERS_DIGEST64"),
@@ -114,6 +118,7 @@ def extract_feature_snapshot(records: list[Record]) -> FeatureSnapshot:
     volatile_features = _drop_none(
         {
             "native_elapsed_ns": flat.get("TIME_ELAPSED_MONO_NS"),
+            "processing_elapsed_ns": flat.get("TIME_PROCESSING_MONO_NS"),
             "process_api_level": flat.get("PROCESS_API_LEVEL"),
             "env_count": flat.get("ENV_COUNT"),
             "env_hash64": flat.get("ENV_HASH64"),
@@ -178,6 +183,7 @@ def extract_feature_snapshot(records: list[Record]) -> FeatureSnapshot:
         stable_features=stable_features,
         profile_features=profile_features,
         volatile_features=volatile_features,
+        detection_evidence=detection_evidence,
     )
 
 def hash_network_value(value: str | None) -> str | None:
@@ -205,18 +211,10 @@ def _text_values(records: list[Record]) -> dict[str, str]:
         if isinstance(record.value, list):
             values.update(_text_values(record.value))
         elif isinstance(record.value, bytes):
-            text = _decode_text(record.value)
+            text = record_text(record)
             if text is not None:
                 values[record.name] = text
     return values
-
-def _decode_text(value: bytes) -> str | None:
-    if not value:
-        return ""
-    text = value.decode("utf-8", errors="replace")
-    if "\ufffd" in text:
-        return None
-    return text
 
 def _summarize_lines(text: str | None, prefix: str, limit: int) -> list[str] | None:
     if not text:

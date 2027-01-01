@@ -34,7 +34,7 @@ The app and backend may process the following categories of information:
 
 - **Device properties**, such as manufacturer, model, Android version, SDK version, build values, ABI information, display information, locale, and system configuration values.
 - **Device trust and integrity signals**, such as emulator-related signals, native bridge indicators, process and runtime metadata, app integrity values, native library integrity values, and modified environment indicators.
-- **Hardware and platform signals**, such as sensor inventory metadata or derived hashes, GPU or graphics metadata, battery metadata and other device capability information.
+- **Hardware and platform signals**, such as sensor inventory metadata, a bounded sensor capture of up to one second with derived distribution statistics, CPU identification and timer/capability metadata, GPU or graphics metadata, battery metadata and other device capability information.
 - **Attestation and key information**, such as hardware-backed key attestation results, certificate-chain metadata, public-key-derived identifiers, signature verification results, challenge verification results, and whether the attestation matches the expected app identity.
 - **Generated identifiers**, such as device instance IDs, device cluster IDs, request IDs, nonces, and derived fingerprints used to recognize repeated device checks.
 - **Request metadata**, such as IP address, approximate network prefix, user-agent, request time, app version, payload size, and server-side request logs.

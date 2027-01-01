@@ -13,5 +13,5 @@ public final class Native {
 
     static native void pushSensorEvent(long handle, int type, long timestamp, float[] values);
 
-    static native byte[] finishSensorCapture(long handle);
+    static native byte[][] finishSensorCapture(long handle);
 }

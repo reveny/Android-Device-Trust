@@ -90,7 +90,7 @@ std::vector<uint8_t> AttestationBuilder::Build(JNIEnv* env, jobject context, con
 
     ProcSignals::AddProcSignals(protocol);
     FileSignals::AddFileSignals(protocol);
-    FrameworkSignals::AddFrameworkSignals(env, context, protocol);
+    uint64_t sensorCaptureNs = FrameworkSignals::AddFrameworkSignals(env, context, protocol);
     FingerprintSignals::AddFingerprintSignals(env, context, protocol);
     VulkanSignals::AddVulkanSignals(protocol);
     IntegritySignals::AddIntegritySignals(protocol);
@@ -100,7 +100,9 @@ std::vector<uint8_t> AttestationBuilder::Build(JNIEnv* env, jobject context, con
     uint64_t endMonoNs = MonoNanos();
     protocol.AddUInt64(SignalIds::TIME_WALL_END_MS, endWallMs);
     protocol.AddUInt64(SignalIds::TIME_MONO_END_NS, endMonoNs);
-    protocol.AddUInt64(SignalIds::TIME_ELAPSED_MONO_NS, endMonoNs >= startMonoNs ? endMonoNs - startMonoNs : 0);
+    uint64_t elapsedNs = endMonoNs >= startMonoNs ? endMonoNs - startMonoNs : 0;
+    protocol.AddUInt64(SignalIds::TIME_ELAPSED_MONO_NS, elapsedNs);
+    protocol.AddUInt64(SignalIds::TIME_PROCESSING_MONO_NS, elapsedNs >= sensorCaptureNs ? elapsedNs - sensorCaptureNs : 0);
 
     std::vector<uint8_t> header;
     AppendHeader(header, startWallMs, startMonoNs, challengeHash, nonce);
