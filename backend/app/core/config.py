@@ -51,7 +51,7 @@ class Settings:
         object.__setattr__(self, "app_keys", _csv_env("APP_KEYS", "72156d1c37c8e9fd52fdaf7d9ffcc9420a3f38a5095b8052abe104dfec066366"))
         object.__setattr__(self, "expected_app_signers_digest64", _hex_set_env("EXPECTED_APP_SIGNERS_DIGEST64", "65096e6741eae4ef"))
         object.__setattr__(self, "expected_app_certificate_sha256", {value.lower() for value in _csv_env("EXPECTED_APP_CERTIFICATE_SHA256", "63c5c229ebd0badf1c784f8988bb2884193abddcfe3e400c71c7980a29e763ee")})
-        object.__setattr__(self, "expected_text_crc32", _hex_set_env("EXPECTED_TEXT_CRC32", "b87251ba,87262249"))
+        object.__setattr__(self, "expected_text_crc32", _hex_set_env("EXPECTED_TEXT_CRC32", "b87251ba,87262249,4ef8ab55"))
         if not self.app_keys:
             raise ConfigError("APP_KEYS must not be empty")
 
